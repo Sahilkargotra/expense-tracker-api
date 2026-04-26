@@ -1,0 +1,49 @@
+name: Keep Render Server Alive
+
+on:
+  schedule:
+    # Runs every 14 minutes (cron syntax: minute hour day month weekday)
+    - cron: '*/14 * * * *'
+  workflow_dispatch: # Allow manual triggering from GitHub Actions UI
+
+jobs:
+  ping-render:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ping Render service
+        run: |
+          echo "🔄 Pinging Render service to keep it alive..."
+          echo "📅 $(date)"
+
+          # Ping the health endpoint
+          response=$(curl -s -o /dev/null -w "%{http_code}" https://expense-tracker-api-thsx.onrender.com/api/health)
+
+          if [ "$response" = "200" ]; then
+            echo "✅ Health endpoint ping successful (HTTP $response)"
+          else
+            echo "⚠️  Health endpoint returned HTTP $response (may not be deployed yet)"
+          fi
+
+          # Also ping a working endpoint as backup
+          transactions_response=$(curl -s -o /dev/null -w "%{http_code}" https://expense-tracker-api-thsx.onrender.com/api/transactions/123)
+
+          if [ "$transactions_response" = "200" ]; then
+            echo "✅ Transactions endpoint ping successful (HTTP $transactions_response)"
+          else
+            echo "❌ Transactions endpoint failed (HTTP $transactions_response)"
+            exit 1
+          fi
+
+          echo "✨ Keep-alive ping cycle completed successfully!"
+
+      - name: Report success
+        if: success()
+        run: echo "🎉 Render service has been successfully pinged"
+
+      - name: Report failure
+        if: failure()
+        run: |
+          echo "💥 Failed to ping Render service"
+          echo "Check if your service is running at: https://expense-tracker-api-thsx.onrender.com"
+          exit 1

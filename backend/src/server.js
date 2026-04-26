@@ -3,6 +3,8 @@ import dotenv from "dotenv";
 import sql from "./config/db.js";
 import rateLimiterMiddleware from "./middleware/rateLimiter.js";
 import transactionsRoute from "./routes/transactionsRoute.js";
+import healthRoute from "./routes/healthRoute.js";
+import { startKeepAliveCron } from "./services/cronService.js";
 import cors from "cors";
 
 
@@ -13,7 +15,7 @@ const app = express();
 
 app.use(express.json());
 app.use(cors());
-app.use(rateLimiterMiddleware);
+//app.use(rateLimiterMiddleware);
 app.use((req, res, next) => {
   console.log(
     `Hey we hit a request , and the. method is ${req.method} and the url is ${req.url}`,
@@ -39,9 +41,13 @@ async function initDB() {
 }
 
 app.use("/api/transactions", transactionsRoute);
+app.use("/api/health", healthRoute);
 
 initDB().then(() => {
   app.listen(PORT, () => {
     console.log(`Server is up and running on port ${PORT}`);
+
+    // Start the keep-alive cron job
+    startKeepAliveCron();
   });
 });
