@@ -41,6 +41,10 @@ export const styles = StyleSheet.create({
     marginTop: 10,
     marginBottom: 20,
   },
+  buttonDisabled: {
+    backgroundColor: COLORS.border,
+    opacity: 0.5,
+  },
   buttonText: {
     color: COLORS.white,
     fontSize: 18,
@@ -106,5 +110,14 @@ export const styles = StyleSheet.create({
     marginLeft: 8,
     flex: 1,
     fontSize: 14,
+  },
+  secondaryButton: {
+    backgroundColor: "transparent",
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    marginTop: 10,
+  },
+  secondaryButtonText: {
+    color: COLORS.primary,
   },
 });

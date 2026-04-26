@@ -123,6 +123,7 @@ export const styles = StyleSheet.create({
     marginTop: 10,
     flexDirection: "row",
     alignItems: "center",
+    gap: 8,
   },
   categoryGrid: {
     flexDirection: "row",

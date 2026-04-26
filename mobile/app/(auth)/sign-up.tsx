@@ -1,9 +1,8 @@
-
 import { useAuth, useSignUp } from '@clerk/expo'
-import { type Href, Link, useRouter } from 'expo-router'
+import { Link, useRouter } from 'expo-router'
 import React from 'react'
-import { Pressable, StyleSheet, TextInput, View,Text, Touchable, TouchableOpacity, Image } from 'react-native'
-import  {styles} from '@/assets/styles/auth.styles.js'
+import { TextInput, View, Text, TouchableOpacity, Image, ActivityIndicator } from 'react-native'
+import {styles} from '@/assets/styles/auth.styles.js'
 import { COLORS } from '@/constants/colors'
 import { Ionicons } from '@expo/vector-icons'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view'
@@ -18,33 +17,40 @@ export default function Page() {
   const [code, setCode] = React.useState('')
   const [error, setError] = React.useState<string | null>(null)
 
+  // If user is already signed in, don't show the sign-up form
+  if (isSignedIn) {
+    return null
+  }
+
   const handleSubmit = async () => {
+    setError(null)
+
     const { error } = await signUp.password({
       emailAddress,
       password,
     })
+
     if (error) {
-     if(error.errors?.[0].code === 'form_identifier_exists') {
-        setError('An account with this email already exists.')
-     } else {
-        setError('An unexpected error occurred. Please try again later.')
-        console.log('Sign-up error:', error)
-     }
+      console.error(JSON.stringify(error, null, 2))
+      setError('Sign up failed. Please try again.')
+      return
     }
 
     if (!error) await signUp.verifications.sendEmailCode()
   }
 
   const handleVerify = async () => {
+    setError(null)
+
     await signUp.verifications.verifyEmailCode({
       code,
     })
+
     if (signUp.status === 'complete') {
       await signUp.finalize({
         // Redirect the user to the home page after signing up
         navigate: ({ session, decorateUrl }) => {
           // Handle session tasks
-          // See https://clerk.com/docs/guides/development/custom-flows/authentication/session-tasks
           if (session?.currentTask) {
             console.log(session?.currentTask)
             return
@@ -52,16 +58,13 @@ export default function Page() {
 
           // If no session tasks, navigate the signed-in user to the home page
           const url = decorateUrl('/')
-          if (url.startsWith('http')) {
-            window.location.href = url
-          } else {
-            router.push(url as Href)
-          }
+          router.push(url as any)
         },
       })
     } else {
       // Check why the sign-up is not complete
       console.error('Sign-up attempt not complete:', signUp)
+      setError('Verification failed. Please try again.')
     }
   }
 
@@ -73,173 +76,126 @@ export default function Page() {
     signUp.status === 'missing_requirements' &&
     signUp.unverifiedFields.includes('email_address') &&
     signUp.missingFields.length === 0
-    //true
   ) {
     return (
-      <View style={styles.verificationContainer}>
-        <Text style={styles.verificationTitle} >
-          Verify your account
-        </Text>
-         {error ? 
-         (<View style = {styles.errorBox}>
-            <Ionicons name="alert-circle" size={20} color={COLORS.expense} />
-            <Text style={styles.errorText}>{error}</Text>
-            <TouchableOpacity onPress={() => setError("")}>
+      <KeyboardAwareScrollView
+        style={{flex:1}}
+        contentContainerStyle={{ flexGrow: 1 }}
+        enableOnAndroid={true}
+        enableAutomaticScroll={true}
+        extraScrollHeight={100}
+      >
+        <View style={styles.container}>
+          <Image style={styles.illustration} source={require('@/assets/images/revenue-i2.png')}/>
+          <Text style={styles.verificationTitle}>
+            Verify your account
+          </Text>
+          {error ? (
+            <View style={styles.errorBox}>
+              <Ionicons name="alert-circle" size={20} color={COLORS.expense} />
+              <Text style={styles.errorText}>{error}</Text>
+              <TouchableOpacity onPress={() => setError("")}>
                 <Ionicons name="close" size={20} color={COLORS.textLight} />
-                </TouchableOpacity>
-         </View>
-        ) : null}
-        <TextInput
-          style={[styles.verificationInput, error && styles.errorInput ]}
-          value={code}
-          placeholder="Enter your verification code"
-          placeholderTextColor="#9A8478"
-          onChangeText={(code) => setCode(code)}
-        />
-       
-        <Pressable
-          style={styles.button}
-          onPress={handleVerify}
-          disabled={fetchStatus === 'fetching'}
-        >
-          <Text style={styles.buttonText}
-          >Verify</Text>
-        </Pressable>
-        <Pressable
-         // style={({ pressed }) => [styles.secondaryButton, /*pressed && styles.buttonPressed*/]}
-          onPress={() => signUp.verifications.sendEmailCode()}
-        >
-          <Text //style={styles.secondaryButtonText}
-          >I need a new code</Text>
-        </Pressable>
-      </View>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+          {errors.fields.code && (
+            <Text style={styles.errorText}>{errors.fields.code.message}</Text>
+          )}
+          <TextInput
+            style={[styles.verificationInput, error && styles.errorInput]}
+            value={code}
+            placeholder="Enter your verification code"
+            placeholderTextColor="#9A8478"
+            onChangeText={(code) => setCode(code)}
+            keyboardType="numeric"
+          />
+          <TouchableOpacity
+            style={[styles.button, fetchStatus === 'fetching' && styles.buttonDisabled]}
+            onPress={handleVerify}
+            disabled={fetchStatus === 'fetching'}
+          >
+            {fetchStatus === 'fetching' ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Text style={styles.buttonText}>Verify</Text>
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.button, styles.secondaryButton]}
+            onPress={() => signUp.verifications.sendEmailCode()}
+          >
+            <Text style={[styles.buttonText, styles.secondaryButtonText]}>I need a new code</Text>
+          </TouchableOpacity>
+        </View>
+      </KeyboardAwareScrollView>
     )
   }
 
   return (
-    <KeyboardAwareScrollView style = {{flex:1}}
-    contentContainerStyle={{ flexGrow: 1 }}
-    enableOnAndroid={true}
-    enableAutomaticScroll={true}
-    extraScrollHeight={100}    
+    <KeyboardAwareScrollView
+      style={{flex:1}}
+      contentContainerStyle={{ flexGrow: 1 }}
+      enableOnAndroid={true}
+      enableAutomaticScroll={true}
+      extraScrollHeight={100}
     >
-        <View style = {styles.container}>
-            <Image style = {styles.illustration} source={require('@/assets/images/revenue-i2.png')}/>
-      <Text style={styles.title}>Create your account</Text>
-       {error ? 
-         (<View style = {styles.errorBox}>
+      <View style={styles.container}>
+        <Image style={styles.illustration} source={require('@/assets/images/revenue-i2.png')}/>
+        <Text style={styles.title}>Create your account</Text>
+        {error ? (
+          <View style={styles.errorBox}>
             <Ionicons name="alert-circle" size={20} color={COLORS.expense} />
             <Text style={styles.errorText}>{error}</Text>
             <TouchableOpacity onPress={() => setError("")}>
-                <Ionicons name="close" size={20} color={COLORS.textLight} />
-                </TouchableOpacity>
-         </View>
+              <Ionicons name="close" size={20} color={COLORS.textLight} />
+            </TouchableOpacity>
+          </View>
         ) : null}
-
-      <TextInput
-        style={[styles.input, error && styles.errorInput ]}
-        autoCapitalize="none"
-        value={emailAddress}
-        placeholder="Enter email"
-        placeholderTextColor="#9A8478"
-        onChangeText={(emailAddress) => setEmailAddress(emailAddress)}
-        keyboardType="email-address"
-      />
-    
-      <TextInput
-        style={[styles.input, error && styles.errorInput ]}
-        value={password}
-        placeholder="Enter password"
-        placeholderTextColor="#9A8478"
-        secureTextEntry={true}
-        onChangeText={(password) => setPassword(password)}
-      />
-      <TouchableOpacity
-        style={styles.button}
-        onPress={handleSubmit}
-        disabled={!emailAddress || !password || fetchStatus === 'fetching'}
-      >
-        <Text style={styles.buttonText}>Sign up</Text>
-      </TouchableOpacity>
-
-
-      <View style={styles.footerContainer}>
-        <Text style={styles.footerText}>Already have an account? </Text>
-        <TouchableOpacity onPress ={()=> router.back()}>
-          <Text style = {styles.linkText}>Sign in</Text>
+        {errors.fields.emailAddress && (
+          <Text style={styles.errorText}>{errors.fields.emailAddress.message}</Text>
+        )}
+        <TextInput
+          style={[styles.input, error && styles.errorInput]}
+          autoCapitalize="none"
+          value={emailAddress}
+          placeholder="Enter email"
+          placeholderTextColor="#9A8478"
+          onChangeText={(emailAddress) => setEmailAddress(emailAddress)}
+          keyboardType="email-address"
+        />
+        {errors.fields.password && (
+          <Text style={styles.errorText}>{errors.fields.password.message}</Text>
+        )}
+        <TextInput
+          style={[styles.input, error && styles.errorInput]}
+          value={password}
+          placeholder="Enter password"
+          placeholderTextColor="#9A8478"
+          secureTextEntry={true}
+          onChangeText={(password) => setPassword(password)}
+        />
+        <TouchableOpacity
+          style={[styles.button, (!emailAddress || !password || fetchStatus === 'fetching') && styles.buttonDisabled]}
+          onPress={handleSubmit}
+          disabled={!emailAddress || !password || fetchStatus === 'fetching'}
+        >
+          {fetchStatus === 'fetching' ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <Text style={styles.buttonText}>Sign up</Text>
+          )}
         </TouchableOpacity>
-      </View>
-      {/* Required for sign-up flows. Clerk's bot sign-up protection is enabled by default */}
-      <View nativeID="clerk-captcha" />
+
+        <View style={styles.footerContainer}>
+          <Text style={styles.footerText}>Already have an account? </Text>
+          <Link href="/(auth)/sign-in">
+            <Text style={styles.linkText}>Sign in</Text>
+          </Link>
+        </View>
+        {/* Required for sign-up flows. Clerk's bot sign-up protection is enabled by default */}
+        <View nativeID="clerk-captcha" />
       </View>
     </KeyboardAwareScrollView>
   )
 }
-
-// const styles = StyleSheet.create({
-//   container: {
-//     flex: 1,
-//     padding: 20,
-//     gap: 12,
-//   },
-//   title: {
-//     marginBottom: 8,
-//   },
-//   label: {
-//     fontWeight: '600',
-//     fontSize: 14,
-//   },
-//   input: {
-//     borderWidth: 1,
-//     borderColor: '#ccc',
-//     borderRadius: 8,
-//     padding: 12,
-//     fontSize: 16,
-//     backgroundColor: '#fff',
-//   },
-//   button: {
-//     backgroundColor: '#0a7ea4',
-//     paddingVertical: 12,
-//     paddingHorizontal: 24,
-//     borderRadius: 8,
-//     alignItems: 'center',
-//     marginTop: 8,
-//   },
-//   buttonPressed: {
-//     opacity: 0.7,
-//   },
-//   buttonDisabled: {
-//     opacity: 0.5,
-//   },
-//   buttonText: {
-//     color: '#fff',
-//     fontWeight: '600',
-//   },
-//   secondaryButton: {
-//     paddingVertical: 12,
-//     paddingHorizontal: 24,
-//     borderRadius: 8,
-//     alignItems: 'center',
-//     marginTop: 8,
-//   },
-//   secondaryButtonText: {
-//     color: '#0a7ea4',
-//     fontWeight: '600',
-//   },
-//   linkContainer: {
-//     flexDirection: 'row',
-//     gap: 4,
-//     marginTop: 12,
-//     alignItems: 'center',
-//   },
-//   error: {
-//     color: '#d32f2f',
-//     fontSize: 12,
-//     marginTop: -8,
-//   },
-//   debug: {
-//     fontSize: 10,
-//     opacity: 0.5,
-//     marginTop: 8,
-//   },
-// })

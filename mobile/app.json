@@ -9,7 +9,11 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.expensetracker.app2026",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -39,7 +43,12 @@
           }
         }
       ],
-      "@clerk/expo",
+      [
+        "@clerk/expo",
+        {
+          "enableAppleAuth": false
+        }
+      ],
       "expo-secure-store"
     ],
     "experiments": {
